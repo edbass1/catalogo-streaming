@@ -126,7 +126,7 @@ def imdb_index():
     with gzip.open(r, 'rt') as f:
         next(f)
         for l in f:
-            a = l.rstrip('\\n').split('\\t')
+            a = l.rstrip('\n').split('\t')
             ratings[a[0]] = (float(a[1]), int(a[2]))
     idx = {}; years = {}; title_genres = {}
     types = {'movie', 'tvMovie', 'tvSeries', 'tvMiniSeries'}
@@ -135,17 +135,17 @@ def imdb_index():
     with gzip.open(os.path.join(IM, 'title.basics.tsv.gz'), 'rt') as f:
         next(f)
         for l in f:
-            a = l.rstrip('\\n').split('\\t')
+            a = l.rstrip('\n').split('\t')
             if a[1] in types:
                 y = int(a[5]) if a[5].isdigit() else 0
                 years[a[0]] = y
-                title_genres[a[0]] = [g for g in (a[8].split(',') if len(a) > 8 and a[8] != '\\\\N' else []) if g != '\\\\N']
+                title_genres[a[0]] = [g for g in (a[8].split(',') if len(a) > 8 and a[8] != '\\N' else []) if g != '\\N']
                 add(a[0], norm(a[2]), y)
                 if a[3] != a[2]: add(a[0], norm(a[3]), y)
     with gzip.open(os.path.join(IM, 'title.akas.tsv.gz'), 'rt') as f:
         next(f)
         for l in f:
-            a = l.rstrip('\\n').split('\\t')
+            a = l.rstrip('\n').split('\t')
             if a[3] in ('IT', 'CH') and a[0] in years:
                 add(a[0], norm(a[2]), years[a[0]])
     res = (idx, ratings, title_genres)
