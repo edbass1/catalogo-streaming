@@ -157,6 +157,7 @@ def enrich(items, idx, ratings):
         if not c and 'Serie' in e['platform'] and len({x[1] for x in cands}) == 1: c = cands
         if c: best = max(set(c), key=lambda x: ratings[x[1]][1])
         if best:
+            if not y and best[0]: e['year'] = best[0]
             e['rating'], e['votes'] = ratings[best[1]]; e['tconst'] = best[1]; e['imdb'] = 'https://www.imdb.com/title/' + best[1] + '/'; hit += 1
     return hit
 
@@ -238,6 +239,8 @@ def main():
         tot = len(v); h = enrich(v, idx, ratings)
         for e in v:
             e['type'] = 'teche' if k == 'Teche Rai' else ('serie' if 'Serie' in e['platform'] else 'film')
+            if e.get('type') == 'film' and str(e.get('year') or '').isdigit() and int(e['year']) <= 1989 and 'Classici' not in e['genres']:
+                e['genres'].append('Classici')
             e['excluded'] = any(EXCL.search(g) for g in e['genres'])
             e['clou'] = (e.get('votes') or 0) >= CLOU_VOTES or (e['popular'] and (e.get('rating') or 0) >= 6.5)
         stats.append(f'{k}: {tot} titoli, {h} con voto IMDb, {sum(e["excluded"] for e in v)} esclusi per genere, '
