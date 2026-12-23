@@ -120,30 +120,37 @@ def imdb_index():
     pk = os.path.join(IM, 'index.pkl'); r = os.path.join(IM, 'title.ratings.tsv.gz')
     if os.path.exists(pk) and os.path.getmtime(pk) > os.path.getmtime(r):
         cached = pickle.load(open(pk, 'rb'))
-        if isinstance(cached, tuple) and len(cached) == 3: return cached
+        if isinstance(cached, tuple) and len(cached) == 3:
+            return cached
     ratings = {}
     with gzip.open(r, 'rt') as f:
         next(f)
         for l in f:
-            a = l.rstrip('\n').split('\t'); ratings[a[0]] = (float(a[1]), int(a[2]))
-    idx = {}; years = {}
+            a = l.rstrip('\\n').split('\\t')
+            ratings[a[0]] = (float(a[1]), int(a[2]))
+    idx = {}; years = {}; title_genres = {}
     types = {'movie', 'tvMovie', 'tvSeries', 'tvMiniSeries'}
     def add(t, k, y):
-        if t in ratings: idx.setdefault(k, []).append((y, t))
+        idx.setdefault(k, []).append((y, t))
     with gzip.open(os.path.join(IM, 'title.basics.tsv.gz'), 'rt') as f:
         next(f)
         for l in f:
-            a = l.split('\t')
-            if a[1] in types and a[0] in ratings:
-                y = int(a[5]) if a[5].isdigit() else 0; years[a[0]] = y
+            a = l.rstrip('\\n').split('\\t')
+            if a[1] in types:
+                y = int(a[5]) if a[5].isdigit() else 0
+                years[a[0]] = y
+                title_genres[a[0]] = [g for g in (a[8].split(',') if len(a) > 8 and a[8] != '\\\\N' else []) if g != '\\\\N']
                 add(a[0], norm(a[2]), y)
                 if a[3] != a[2]: add(a[0], norm(a[3]), y)
     with gzip.open(os.path.join(IM, 'title.akas.tsv.gz'), 'rt') as f:
         next(f)
         for l in f:
-            a = l.split('\t')
-            if a[3] in ('IT', 'CH') and a[0] in years: add(a[0], norm(a[2]), years[a[0]])
-    res = (idx, ratings); pickle.dump(res, open(pk, 'wb')); return res
+            a = l.rstrip('\\n').split('\\t')
+            if a[3] in ('IT', 'CH') and a[0] in years:
+                add(a[0], norm(a[2]), years[a[0]])
+    res = (idx, ratings, title_genres)
+    pickle.dump(res, open(pk, 'wb'))
+    return res
 
 def enrich(items, idx, ratings, title_genres):
     hit = 0
