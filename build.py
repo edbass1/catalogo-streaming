@@ -118,7 +118,9 @@ def rsi_seen(items, days=10):
 # ---------------- IMDb ----------------
 def imdb_index():
     pk = os.path.join(IM, 'index.pkl'); r = os.path.join(IM, 'title.ratings.tsv.gz')
-    if os.path.exists(pk) and os.path.getmtime(pk) > os.path.getmtime(r): return pickle.load(open(pk, 'rb'))
+    if os.path.exists(pk) and os.path.getmtime(pk) > os.path.getmtime(r):
+        cached = pickle.load(open(pk, 'rb'))
+        if isinstance(cached, tuple) and len(cached) == 3: return cached
     ratings = {}
     with gzip.open(r, 'rt') as f:
         next(f)
@@ -143,10 +145,10 @@ def imdb_index():
             if a[3] in ('IT', 'CH') and a[0] in years: add(a[0], norm(a[2]), years[a[0]])
     res = (idx, ratings); pickle.dump(res, open(pk, 'wb')); return res
 
-def enrich(items, idx, ratings):
+def enrich(items, idx, ratings, title_genres):
     hit = 0
+    it_genres = {'Action':'Azione','Adventure':'Avventura','Animation':'Animazione','Biography':'Biografico','Comedy':'Commedia','Crime':'Crime','Documentary':'Documentario','Drama':'Drammatico','Family':'Famiglia','Fantasy':'Fantasy','Film-Noir':'Noir','History':'Storico','Horror':'Horror','Music':'Musica','Musical':'Musical','Mystery':'Mistero','Romance':'Romantico','Sci-Fi':'Fantascienza','Sport':'Sport','Thriller':'Thriller','War':'Guerra','Western':'Western','Reality-TV':'Reality','Game-Show':'Game show','Talk-Show':'Talk show','News':'Attualità'}
     for e in items:
-        if e.get('rating'): hit += 1; continue
         y = int(e['year']) if str(e.get('year') or '').isdigit() else None
         cands = []
         for t in (e['title'], e.get('orig', ''), re.sub(r'\s*[-–(].*$', '', e['title'])):
@@ -155,10 +157,16 @@ def enrich(items, idx, ratings):
         if y: c = [x for x in cands if abs(x[0] - y) <= 1]
         else: c = [] if len(set(cands)) != 1 else cands
         if not c and 'Serie' in e['platform'] and len({x[1] for x in cands}) == 1: c = cands
-        if c: best = max(set(c), key=lambda x: ratings[x[1]][1])
+        if c: best = max(set(c), key=lambda x: ratings.get(x[1], (0, 0))[1])
         if best:
+            tconst = best[1]
             if not y and best[0]: e['year'] = best[0]
-            e['rating'], e['votes'] = ratings[best[1]]; e['tconst'] = best[1]; e['imdb'] = 'https://www.imdb.com/title/' + best[1] + '/'; hit += 1
+            e['tconst'] = tconst
+            if tconst in ratings:
+                e['rating'], e['votes'] = ratings[tconst]
+                e['imdb'] = 'https://www.imdb.com/title/' + tconst + '/'; hit += 1
+            for genre in [it_genres.get(g, g) for g in title_genres.get(tconst, [])]:
+                if genre not in e['genres']: e['genres'].append(genre)
     return hit
 
 # ---------------- HTML ----------------
@@ -233,17 +241,22 @@ def main():
     pmap(eps, teche)
     S['Teche Rai'] = teche
     print('Teche box set (>1 episodio):', sum(e['episodes'] > 1 for e in teche))
-    idx, ratings = imdb_index()
+    idx, ratings, title_genres = imdb_index()
     stats = []
     for k, v in S.items():
-        tot = len(v); h = enrich(v, idx, ratings)
+        tot = len(v); h = enrich(v, idx, ratings, title_genres)
         for e in v:
             e['type'] = 'teche' if k == 'Teche Rai' else ('serie' if 'Serie' in e['platform'] else 'film')
             if e.get('type') == 'film' and str(e.get('year') or '').isdigit() and int(e['year']) <= 1989 and 'Classici' not in e['genres']:
                 e['genres'].append('Classici')
+            # Su Sky distinguiamo le uscite recenti dalle vere prime visioni TV,
+            # che il catalogo pubblico non certifica.
+            if k.startswith('Sky ') and str(e.get('year') or '').isdigit() and int(e['year']) >= datetime.date.today().year - 1:
+                e['prima'] = True
+                e['primaLabel'] = 'Novità (uscita recente)'
             e['excluded'] = any(EXCL.search(g) for g in e['genres'])
             e['clou'] = (e.get('votes') or 0) >= CLOU_VOTES or (e['popular'] and (e.get('rating') or 0) >= 6.5)
-        stats.append(f'{k}: {tot} titoli, {h} con voto IMDb, {sum(e["excluded"] for e in v)} esclusi per genere, '
+        stats.append(f'{k}: {tot} titoli, {h} con voto IMDb, {sum(bool(e["genres"]) for e in v)} con genere, {sum(e["excluded"] for e in v)} esclusi per genere, ')
                      f'{sum(e["prima"] for e in v)} prime visioni/novità, {sum(e["clou"] and not e["excluded"] for e in v)} Il Clou')
     teche.sort(key=lambda e: e['added'], reverse=True)
     for k, v in S.items():
