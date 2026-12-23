@@ -256,8 +256,7 @@ def main():
                 e['primaLabel'] = 'Novità (uscita recente)'
             e['excluded'] = any(EXCL.search(g) for g in e['genres'])
             e['clou'] = (e.get('votes') or 0) >= CLOU_VOTES or (e['popular'] and (e.get('rating') or 0) >= 6.5)
-        stats.append(f'{k}: {tot} titoli, {h} con voto IMDb, {sum(bool(e["genres"]) for e in v)} con genere, {sum(e["excluded"] for e in v)} esclusi per genere, ')
-                     f'{sum(e["prima"] for e in v)} prime visioni/novità, {sum(e["clou"] and not e["excluded"] for e in v)} Il Clou')
+        stats.append(f'{k}: {tot} titoli, {h} con voto IMDb, {sum(bool(e["genres"]) for e in v)} con genere, {sum(e["excluded"] for e in v)} esclusi per genere, {sum(e["prima"] for e in v)} prime visioni/novità, {sum(e["clou"] and not e["excluded"] for e in v)} Il Clou')
     teche.sort(key=lambda e: e['added'], reverse=True)
     for k, v in S.items():
         f = sum(e['type'] == 'film' for e in v); print(f'{k}: {f} film, {len(v) - f} serie')
